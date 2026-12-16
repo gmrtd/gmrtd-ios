@@ -3,8 +3,8 @@ import PackageDescription
 
 // Bumped by the automated gmrtd-release-tracking job — keep this exact
 // `let name = "value"` shape so the bot can locate/replace by regex.
-let gmrtdCoreVersion = "1.11.4"
-let gmrtdCoreChecksum = "39e15ff063e22b8f48748553344747f26043d7975131951ce709ea674acfce18"
+let gmrtdCoreVersion = "1.11.8"
+let gmrtdCoreChecksum = "a2564b7cb5d0aa5a4a88405fc581f653dfc41b321781d87c13c2981189bad170"
 
 let package = Package(
     name: "GmrtdKit",
