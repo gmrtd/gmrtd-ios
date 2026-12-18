@@ -16,30 +16,16 @@ protocol ReaderSessionHandle: AnyObject {
     func invalidate(errorMessage: String)
 }
 
-extension NFCTagReaderSession: ReaderSessionHandle {}
-
-/// Creates a read's NFC session. Tests replace it to run reads without Core NFC.
+/// Creates a read's NFC session: `.coreNFC` in production. Tests replace it to run reads
+/// without Core NFC.
 struct ReaderSessionFactory: Sendable {
     var readingAvailable: @Sendable () -> Bool
     var makeSession: @Sendable (NFCTagReaderSession.PollingOption, NFCTagReaderSessionDelegate) -> ReaderSessionHandle?
-
-    static let coreNFC = ReaderSessionFactory(
-        readingAvailable: { NFCTagReaderSession.readingAvailable },
-        makeSession: { NFCTagReaderSession(pollingOption: $0, delegate: $1, queue: nil) }
-    )
 }
 
 /// The part of `NFCISO7816Tag` a read uses, so tests can stand in for a chip.
 protocol ISO7816Chip: Sendable {
     func send(_ apdu: NFCISO7816APDU, completion: @escaping @Sendable (Data, UInt8, UInt8, Error?) -> Void)
-}
-
-private struct CoreNFCChip: ISO7816Chip, @unchecked Sendable {
-    let tag: NFCISO7816Tag
-
-    func send(_ apdu: NFCISO7816APDU, completion: @escaping @Sendable (Data, UInt8, UInt8, Error?) -> Void) {
-        tag.sendCommand(apdu: apdu, completionHandler: completion)
-    }
 }
 
 /// One read: its NFC session, chip, credential and completion handler. See `MRTDReader` for why
@@ -78,7 +64,7 @@ final class ReadSession: NSObject, @unchecked Sendable {
         return body()
     }
 
-    private func alertText(for message: MRTDAlertMessage) -> String {
+    func alertText(for message: MRTDAlertMessage) -> String {
         reader?.alertText(for: message) ?? message.defaultMessage
     }
 
@@ -312,50 +298,6 @@ final class ReadSession: NSObject, @unchecked Sendable {
             reader?.readDidFinish(self)
         }
         return handler
-    }
-}
-
-// MARK: - NFCTagReaderSessionDelegate
-
-extension ReadSession: NFCTagReaderSessionDelegate {
-    func tagReaderSessionDidBecomeActive(_ session: NFCTagReaderSession) {
-        // Nothing to do: polling starts with the session, and the read begins in didDetect.
-    }
-
-    func tagReaderSession(_ session: NFCTagReaderSession, didDetect tags: [NFCTag]) {
-        guard let tag = tags.first else {
-            invalidate(session, showing: .noTagFound)
-            return
-        }
-        session.connect(to: tag) { error in
-            if let error {
-                self.invalidate(session, showing: .connectionError(underlying: error.localizedDescription))
-                return
-            }
-
-            guard case .iso7816(let isoTag) = tag else {
-                self.invalidate(session, showing: .unsupportedTag)
-                return
-            }
-            self.startReading(chip: CoreNFCChip(tag: isoTag), initialSelectedAID: isoTag.initialSelectedAID)
-        }
-    }
-
-    func tagReaderSession(_ session: NFCTagReaderSession, didInvalidateWithError error: Error) {
-        #if DEBUG
-        if let error = error as? NFCReaderError {
-            print("NFC session invalidated: \(error.localizedDescription)")
-        } else {
-            print("NFC session invalidated: \(error)")
-        }
-        #endif
-        sessionDidInvalidate(error)
-    }
-
-    private func invalidate(_ session: NFCTagReaderSession, showing message: MRTDAlertMessage) {
-        DispatchQueue.main.async {
-            session.invalidate(errorMessage: self.alertText(for: message))
-        }
     }
 }
 
