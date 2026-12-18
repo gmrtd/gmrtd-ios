@@ -38,7 +38,63 @@ struct ReadSessionTests {
         #expect(statuses.all == [.connecting, .readingCardAccess, .pace, .bac])
         #expect(session.alertMessages.last == MRTDReadStatus.bac.defaultMessage)
         #expect(aids.all == ["A0000002471001"])
+        #expect(sessions.pollingOptions == [[.pace, .iso14443]])
         #expect(reader.currentRead == nil)
+    }
+
+    @Test func everyOptionReachesTheSessionAndGmrtd() async throws {
+        let sessions = FakeSessions()
+        let reader = MRTDReader(sessionFactory: sessions.factory)
+        let statuses = Recorder<MRTDReadStatus>()
+        reader.onStatus = { statuses.record($0) }
+        let results = Recorder<Result<MRTDReadResult, MRTDReadError>>()
+        let options = MRTDReadOptions(skipPace: true, allowBacFallbackOnPaceError: true, requireAuthenticDocument: true,
+                                      skipImages: true, extendedLength: true, includePaceInPolling: false,
+                                      aaChallenge: Data(repeating: 0x42, count: 8))
+
+        await MainActor.run { reader.read(credential: Self.mrz, options: options) { results.record($0) } }
+        try #require(reader.currentRead).startReading(chip: ScriptedChip.refusingBAC(), initialSelectedAID: "")
+
+        #expect(try await results.first().isAccessDenied)
+        #expect(sessions.pollingOptions == [.iso14443])
+        // skipPace: gmrtd goes straight from EF.CardAccess to BAC.
+        #expect(statuses.all == [.connecting, .readingCardAccess, .bac])
+    }
+
+    @Test func anMrziCredentialReachesBAC() async throws {
+        let sessions = FakeSessions()
+        let reader = MRTDReader(sessionFactory: sessions.factory)
+        let results = Recorder<Result<MRTDReadResult, MRTDReadError>>()
+        let chip = ScriptedChip.refusingBAC()
+
+        await MainActor.run {
+            reader.read(credential: .mrzi(documentNo: "L898902C3", dateOfBirth: "740812", dateOfExpiry: "120415")) {
+                results.record($0)
+            }
+        }
+        try #require(reader.currentRead).startReading(chip: chip, initialSelectedAID: "")
+
+        #expect(try await results.first().isAccessDenied)
+        #expect(chip.sentInstructions.contains(0x82))
+    }
+
+    @Test func anInvalidCredentialFailsTheReadWithoutTouchingTheChip() async throws {
+        let sessions = FakeSessions()
+        let reader = MRTDReader(sessionFactory: sessions.factory)
+        let results = Recorder<Result<MRTDReadResult, MRTDReadError>>()
+        let chip = ScriptedChip.refusingBAC()
+
+        await MainActor.run { reader.read(credential: .mrz("not an mrz")) { results.record($0) } }
+        try #require(reader.currentRead).startReading(chip: chip, initialSelectedAID: "")
+
+        guard case .failure = try await results.first() else {
+            Issue.record("expected the read to fail")
+            return
+        }
+        #expect(chip.sentInstructions.isEmpty)
+        let session = try #require(sessions.made.first)
+        #expect(session.invalidationMessages.count == 1)
+        #expect(session.invalidationMessages.first??.isEmpty == false)
     }
 
     // The bug this design fixes: a read that outlived its cancelled session went on talking to the
@@ -190,6 +246,7 @@ struct ReadSessionTests {
 final class FakeSessions: @unchecked Sendable {
     private let lock = NSLock()
     private var sessions: [FakeReaderSession] = []
+    private var options: [NFCTagReaderSession.PollingOption] = []
 
     var made: [FakeReaderSession] {
         lock.lock()
@@ -197,11 +254,19 @@ final class FakeSessions: @unchecked Sendable {
         return sessions
     }
 
+    /// The polling option each session was created with.
+    var pollingOptions: [NFCTagReaderSession.PollingOption] {
+        lock.lock()
+        defer { lock.unlock() }
+        return options
+    }
+
     var factory: ReaderSessionFactory {
-        ReaderSessionFactory(readingAvailable: { true }, makeSession: { _, delegate in
+        ReaderSessionFactory(readingAvailable: { true }, makeSession: { pollingOption, delegate in
             let session = FakeReaderSession(read: delegate as? ReadSession)
             self.lock.lock()
             self.sessions.append(session)
+            self.options.append(pollingOption)
             self.lock.unlock()
             return session
         })

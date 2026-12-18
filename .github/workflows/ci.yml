@@ -67,6 +67,8 @@ jobs:
       # generated on sonarcloud.io. Automatic Analysis must be off in SonarCloud.
       # Ignored rule: S1172 (unused parameter) fires on NFCTagReaderSessionDelegate and
       # gomobile transceiver methods, whose signatures are fixed by the protocol.
+      # CoreNFCAdapter.swift is left out of coverage: it only runs with NFC hardware, which
+      # neither the simulator nor CI has. Everything testable is kept out of it.
       - uses: sonarsource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -79,6 +81,7 @@ jobs:
             -Dsonar.tests=Tests
             -Dsonar.sourceEncoding=UTF-8
             -Dsonar.coverageReportPaths=coverage.xml
+            -Dsonar.coverage.exclusions=Sources/GmrtdKit/CoreNFCAdapter.swift
             -Dsonar.issue.ignore.multicriteria=e1
             -Dsonar.issue.ignore.multicriteria.e1.ruleKey=swift:S1172
             -Dsonar.issue.ignore.multicriteria.e1.resourceKey=**/*.swift
