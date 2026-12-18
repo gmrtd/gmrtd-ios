@@ -4,14 +4,14 @@ name: Scorecard
 # score public (api.scorecard.dev, scorecard.dev viewer, README badge), and the
 # SARIF is uploaded to the repo's Code scanning tab. branch_protection_rule
 # re-scores when branch protection changes, since that's a scored check.
+#
+# It doesn't run on pushes to main, the same as gmrtd-android's, so both repos
+# publish their scores on the same schedule.
 
 on:
   branch_protection_rule:
   schedule:
     - cron: '30 4 * * 1' # weekly, Monday 4:30am UTC
-  push:
-    branches:
-      - main
   workflow_dispatch: {}
 
 permissions: read-all
