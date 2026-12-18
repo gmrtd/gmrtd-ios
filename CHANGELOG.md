@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.9](https://github.com/gmrtd/gmrtd-ios/compare/v1.4.8...v1.4.9) (2026-12-18)
+
+
+### Bug Fixes
+
+* stop a cancelled read from reaching the next one ([#91](https://github.com/gmrtd/gmrtd-ios/issues/91)) ([820fe10](https://github.com/gmrtd/gmrtd-ios/commit/820fe10d929534808aff3788ff99a60b63262630))
+
 ## [1.4.8](https://github.com/gmrtd/gmrtd-ios/compare/v1.4.7...v1.4.8) (2026-12-16)
 
 
