@@ -87,7 +87,7 @@ reader.read(credential: credential) { result in
 }
 ```
 
-`read(credential:options:completion:)` must be called from the main thread; `reader.cancel()` is safe to call from any thread (e.g. a caller-side watchdog timer).
+`read(credential:options:completion:)` must be called from the main thread; `reader.cancel()` is safe to call from any thread (e.g. a caller-side watchdog timer). A reader runs one read at a time: calling `read` while one is in progress fails that call with `.interrupted` and leaves the read in progress alone, and a completion handler can start the next read. Once a read has ended (cancelled, its sheet closed, or timed out), it sends nothing more to the chip, so it can't affect the next read.
 
 `MRTDReadOptions` lets you skip PACE or image data groups, fall back to BAC if PACE is attempted and fails, raise the max APDU length for extended-length-capable chips, and supply an Active Authentication challenge (see [Security notes](#security-notes) below).
 
