@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.15](https://github.com/gmrtd/gmrtd-ios/compare/v1.4.14...v1.4.15) (2026-12-25)
+
+
+### Bug Fixes
+
+* bump gmrtd core to v1.15.0 ([#107](https://github.com/gmrtd/gmrtd-ios/issues/107)) ([9d3b0ee](https://github.com/gmrtd/gmrtd-ios/commit/9d3b0eeb3618d13bad4af130991f0e69459e0353))
+
 ## [1.4.14](https://github.com/gmrtd/gmrtd-ios/compare/v1.4.13...v1.4.14) (2026-12-24)
 
 
