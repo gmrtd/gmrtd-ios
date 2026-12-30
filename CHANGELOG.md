@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.0](https://github.com/gmrtd/gmrtd-ios/compare/v1.4.15...v1.5.0) (2026-12-30)
+
+
+### Features
+
+* report compromised signing keys and allow opting out ([#112](https://github.com/gmrtd/gmrtd-ios/issues/112)) ([50529e0](https://github.com/gmrtd/gmrtd-ios/commit/50529e02d9e165e6b1ba7fd07a191d883f769212))
+
+
+### Bug Fixes
+
+* bump gmrtd core to v1.16.0 ([#110](https://github.com/gmrtd/gmrtd-ios/issues/110)) ([182ccaa](https://github.com/gmrtd/gmrtd-ios/commit/182ccaa0e1c2ee91d52b2fb9658a6029cec8a882))
+
 ## [1.4.15](https://github.com/gmrtd/gmrtd-ios/compare/v1.4.14...v1.4.15) (2026-12-25)
 
 
