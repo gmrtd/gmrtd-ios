@@ -154,6 +154,9 @@ struct GmrtdKitTests {
         #expect(try decode(#"{"status":"NOT_PERFORMED"}"#)?.status == .notPerformed)
         #expect(try decode(#"{"status":"SOMETHING_NEW"}"#)?.status == .other("SOMETHING_NEW"))
 
+        // summaries from gmrtd releases before 1.16.0 have no compromisedKeyCheck
+        #expect(try decode(#"{"status":"VERIFIED"}"#)?.compromisedKeyCheck == nil)
+
         // summaries from gmrtd releases before 1.4.0 have no passiveAuth
         let legacy = try DocumentSummary(jsonData: Data(#"{"dataTrusted":false,"chipAuthenticity":0}"#.utf8))
         #expect(legacy.passiveAuth == nil)
@@ -206,6 +209,61 @@ struct GmrtdKitTests {
                 return
             }
         }
+    }
+
+    // MARK: - Compromised keys
+
+    @Test func compromisedKeyCheckDecodesItsMatches() throws {
+        let json = #"""
+        {"dataTrusted":false,"chipAuthenticity":0,"passiveAuth":{"status":"FAILED","compromisedKeyCheck":
+         {"status":"COMPROMISED","listUpdated":"2026-12-30","matches":[
+          {"status":"COMPROMISED","matchedBy":"publicKey","fingerprintSha256":"AB","entry":
+           {"country":"UT","issuer":"CN=CSCA, C=UT","issuerDer":"MAA=","serialNumber":"01","publicKeySha256":"CD",
+            "certificateSha256":"EF","notBefore":"2020-01-01","notAfter":"2030-01-01","reason":"keyCompromise","summary":"Weak key",
+            "sources":[{"type":"researcher","name":"Researcher","url":"https://example.com","published":"2026-12-28","retrieved":"2026-12-30"}],
+            "verification":[{"check":"closePrimes","result":"confirmed","detail":"Recomputed","date":"2026-12-30"}],"added":"2026-12-30"}},
+          {"status":"COMPROMISED","matchedBy":"closePrimes","fingerprintSha256":"12"}]}}}
+        """#
+        let check = try #require(try DocumentSummary(jsonData: Data(json.utf8)).passiveAuth?.compromisedKeyCheck)
+
+        #expect(check.status == .compromised)
+        #expect(check.listUpdated == "2026-12-30")
+        let matches = try #require(check.matches)
+        #expect(matches.map(\.matchedBy) == [.publicKey, .closePrimes])
+        #expect(matches[0].fingerprintSha256 == "AB")
+        let entry = try #require(matches[0].entry)
+        #expect(entry.serialNumber == "01")
+        #expect(entry.summary == "Weak key")
+        #expect(entry.sources?.first?.name == "Researcher")
+        #expect(entry.verification?.first?.result == "confirmed")
+        #expect(matches[1].entry == nil)
+    }
+
+    @Test(arguments: [("NOT_LISTED", CompromisedKeyStatus.notListed), ("POSSIBLE_MATCH", .possibleMatch),
+                      ("COMPROMISED", .compromised), ("SOMETHING_NEW", .other("SOMETHING_NEW"))])
+    func compromisedKeyStatusDecodesKnownAndUnknownValues(raw: String, expected: CompromisedKeyStatus) throws {
+        #expect(try JSONDecoder().decode([CompromisedKeyStatus].self, from: Data(#"["\#(raw)"]"#.utf8)) == [expected])
+    }
+
+    @Test(arguments: [("publicKey", CompromisedKeyMatchedBy.publicKey), ("issuerAndSerial", .issuerAndSerial),
+                      ("countryAndSerial", .countryAndSerial), ("closePrimes", .closePrimes),
+                      ("somethingNew", .other("somethingNew"))])
+    func compromisedKeyMatchedByDecodesKnownAndUnknownValues(raw: String, expected: CompromisedKeyMatchedBy) throws {
+        #expect(try JSONDecoder().decode([CompromisedKeyMatchedBy].self, from: Data(#"["\#(raw)"]"#.utf8)) == [expected])
+    }
+
+    @Test func compromisedKeysAreRejectedByDefault() {
+        #expect(MRTDReadOptions().allowCompromisedKeys == false)
+        #expect(MRTDReadOptions(allowCompromisedKeys: true).allowCompromisedKeys == true)
+    }
+
+    @Test func allowingCompromisedKeysDoesNotAcceptAnUnverifiedDocument() throws {
+        let cbor = try #require(try SampleDocument.load().cborData)
+
+        let regenerated = try DocumentJsonRegenerator.regenerate(fromCbor: cbor, allowCompromisedKeys: true).get()
+        #expect(regenerated.summary.dataTrusted == false)
+        // The sample's chain does not verify, so there is nothing to check.
+        #expect(regenerated.summary.passiveAuth?.compromisedKeyCheck == nil)
     }
 
     // MARK: - AA challenge binding

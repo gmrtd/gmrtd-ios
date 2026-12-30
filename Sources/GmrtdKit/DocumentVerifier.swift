@@ -42,7 +42,11 @@ public enum DocumentJsonRegenerator {
     ///   `chipAuthenticity` therefore only reports Active Authentication bound to
     ///   `aaChallenge`. Set `true` only for evidence from a trusted reader, e.g. when
     ///   redisplaying this app's own saved scan; never for CBOR received from elsewhere.
-    public static func regenerate(fromCbor cborData: Data?, aaChallenge: Data? = nil, trustedSource: Bool = false) -> Result<RegeneratedDocument, DocumentJsonRegenerationError> {
+    /// - Parameter allowCompromisedKeys: Accepts documents signed with a key that is known to
+    ///   be compromised, as `MRTDReadOptions.allowCompromisedKeys` does for a read. Check
+    ///   `PassiveAuthSummary.compromisedKeyCheck` if you set it.
+    public static func regenerate(fromCbor cborData: Data?, aaChallenge: Data? = nil, trustedSource: Bool = false,
+                                  allowCompromisedKeys: Bool = false) -> Result<RegeneratedDocument, DocumentJsonRegenerationError> {
         guard let cborData else { return .failure(.missingCbor) }
         return GmrtdGoRuntime.serialized {
             guard var verifier = GmrtdMobileNewVerifier() else {
@@ -54,6 +58,9 @@ public enum DocumentJsonRegenerator {
                 }
                 if trustedSource {
                     verifier = verifier.withTrustedSource() ?? verifier
+                }
+                if allowCompromisedKeys {
+                    verifier = verifier.withCompromisedKeysAllowed() ?? verifier
                 }
                 let doc = try verifier.verify(cborData)
                 let technicalData = try doc.documentExJson()
