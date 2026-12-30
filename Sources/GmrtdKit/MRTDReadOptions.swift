@@ -28,6 +28,11 @@ public struct MRTDReadOptions: Sendable {
     /// failing is tolerated when another succeeds. A method gmrtd cannot perform counts
     /// as failed. No document is returned with the error.
     public var requireAuthenticDocument: Bool
+    /// Accepts documents signed with a key that is known to be compromised. Anyone may have
+    /// forged such a document, so by default Passive Authentication fails for it. The match
+    /// is reported either way, in `PassiveAuthSummary.compromisedKeyCheck`: an app that sets
+    /// this must check it, since `DocumentSummary.dataTrusted` can then be `true` for a forgery.
+    public var allowCompromisedKeys: Bool
     /// Skips reading image data groups (e.g. DG2 face image).
     public var skipImages: Bool
     /// Raises the max APDU response length to support extended-length capable chips/readers.
@@ -62,6 +67,7 @@ public struct MRTDReadOptions: Sendable {
     public init(skipPace: Bool = false,
                 allowBacFallbackOnPaceError: Bool = false,
                 requireAuthenticDocument: Bool = false,
+                allowCompromisedKeys: Bool = false,
                 skipImages: Bool = false,
                 extendedLength: Bool = false,
                 includePaceInPolling: Bool = true,
@@ -69,6 +75,7 @@ public struct MRTDReadOptions: Sendable {
         self.skipPace = skipPace
         self.allowBacFallbackOnPaceError = allowBacFallbackOnPaceError
         self.requireAuthenticDocument = requireAuthenticDocument
+        self.allowCompromisedKeys = allowCompromisedKeys
         self.skipImages = skipImages
         self.extendedLength = extendedLength
         self.includePaceInPolling = includePaceInPolling

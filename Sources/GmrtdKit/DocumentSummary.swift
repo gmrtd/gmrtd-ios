@@ -60,6 +60,119 @@ public struct PassiveAuthSummary: Decodable, Sendable, Equatable {
     public let sod: SignedObjectTrust?
     /// `nil` when the document has no EF.CardSecurity.
     public let cardSecurity: SignedObjectTrust?
+
+    /// Whether the document was signed with a key that is known to be compromised, in which
+    /// case anyone may have signed it, even if `sod.verified` is `true`. `nil` when no
+    /// certificate chain verified, or for summaries from gmrtd releases before 1.16.0.
+    public let compromisedKeyCheck: CompromisedKeyCheck?
+}
+
+/// The outcome of checking the verified certificate chains for compromised keys. Mirrors
+/// gmrtd's `compromisedkeys.Result`.
+///
+/// A flagged document is not necessarily forged: its holder may have a genuine one, and
+/// should be offered another form of verification.
+public struct CompromisedKeyCheck: Decodable, Sendable, Equatable {
+    public let status: CompromisedKeyStatus
+    /// The date of gmrtd's list (YYYY-MM-DD). Later compromises are not in it.
+    public let listUpdated: String?
+    public let matches: [CompromisedKeyMatch]?
+}
+
+/// Mirrors gmrtd's `compromisedkeys.Status` (`STATUS_*`).
+public enum CompromisedKeyStatus: Sendable, Equatable {
+    /// Nothing matched. This does not mean that a certificate has not been revoked.
+    case notListed
+    /// Only the country and serial number match an entry, which can be a coincidence.
+    case possibleMatch
+    case compromised
+    /// Forward-compat: a status value this build doesn't know about yet.
+    case other(String)
+}
+
+extension CompromisedKeyStatus: Decodable {
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        switch raw {
+        case "NOT_LISTED": self = .notListed
+        case "POSSIBLE_MATCH": self = .possibleMatch
+        case "COMPROMISED": self = .compromised
+        default: self = .other(raw)
+        }
+    }
+}
+
+/// What identified a certificate in a `CompromisedKeyMatch`. Mirrors gmrtd's
+/// `compromisedkeys.MatchedBy` (`MATCHED_BY_*`).
+public enum CompromisedKeyMatchedBy: Sendable, Equatable {
+    case publicKey
+    case issuerAndSerial
+    case countryAndSerial
+    /// Not listed, but the RSA key's primes are so close that anyone can calculate its
+    /// private key.
+    case closePrimes
+    /// Forward-compat: a value this build doesn't know about yet.
+    case other(String)
+}
+
+extension CompromisedKeyMatchedBy: Decodable {
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        switch raw {
+        case "publicKey": self = .publicKey
+        case "issuerAndSerial": self = .issuerAndSerial
+        case "countryAndSerial": self = .countryAndSerial
+        case "closePrimes": self = .closePrimes
+        default: self = .other(raw)
+        }
+    }
+}
+
+/// A certificate that matched. Mirrors gmrtd's `compromisedkeys.Match`.
+public struct CompromisedKeyMatch: Decodable, Sendable, Equatable {
+    public let status: CompromisedKeyStatus
+    public let matchedBy: CompromisedKeyMatchedBy
+    /// The same value as `TrustChainCertificate.fingerprintSha256`.
+    public let fingerprintSha256: String?
+    /// `nil` for `.closePrimes`.
+    public let entry: CompromisedKeyEntry?
+}
+
+/// An entry in gmrtd's list of compromised keys, with the source of the claim and how gmrtd
+/// verified it. Mirrors gmrtd's `compromisedkeys.Entry`, without the encoded issuer name it
+/// uses for matching. Dates are YYYY-MM-DD; serial number and hashes are hex.
+public struct CompromisedKeyEntry: Decodable, Sendable, Equatable {
+    /// Mirrors gmrtd's `compromisedkeys.Source`.
+    public struct Source: Decodable, Sendable, Equatable {
+        public let type: String?
+        public let name: String?
+        public let url: String?
+        public let published: String?
+        public let retrieved: String?
+    }
+
+    /// Mirrors gmrtd's `compromisedkeys.Verification`.
+    public struct Verification: Decodable, Sendable, Equatable {
+        public let check: String?
+        public let result: String?
+        public let detail: String?
+        public let date: String?
+    }
+
+    /// Alpha-2 code.
+    public let country: String?
+    public let issuer: String?
+    public let serialNumber: String?
+    public let publicKeySha256: String?
+    public let certificateSha256: String?
+    public let notBefore: String?
+    public let notAfter: String?
+    public let reason: String?
+    /// The reason in words (English).
+    public let summary: String?
+    public let sources: [Source]?
+    public let verification: [Verification]?
+    public let added: String?
 }
 
 /// Mirrors gmrtd's `document.PassiveAuthStatus` (`PASSIVE_AUTH_STATUS_*`).

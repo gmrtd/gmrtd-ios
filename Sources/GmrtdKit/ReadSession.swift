@@ -171,6 +171,10 @@ final class ReadSession: NSObject, @unchecked Sendable {
                 gmrtdReader.requireAuthenticDocument()
             }
 
+            if options.allowCompromisedKeys {
+                gmrtdReader.allowCompromisedKeys()
+            }
+
             if options.skipImages {
                 gmrtdReader.skipImages()
             }

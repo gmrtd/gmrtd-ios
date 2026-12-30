@@ -49,7 +49,7 @@ struct ReadSessionTests {
         reader.onStatus = { statuses.record($0) }
         let results = Recorder<Result<MRTDReadResult, MRTDReadError>>()
         let options = MRTDReadOptions(skipPace: true, allowBacFallbackOnPaceError: true, requireAuthenticDocument: true,
-                                      skipImages: true, extendedLength: true, includePaceInPolling: false,
+                                      allowCompromisedKeys: true, skipImages: true, extendedLength: true, includePaceInPolling: false,
                                       aaChallenge: Data(repeating: 0x42, count: 8))
 
         await MainActor.run { reader.read(credential: Self.mrz, options: options) { results.record($0) } }
